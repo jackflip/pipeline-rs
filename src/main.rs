@@ -1,8 +1,8 @@
-use std::{fs, process};
+use std::{fs::{self, File}, path::PathBuf, process};
 
-use diesel::{ExpressionMethods, PgConnection, RunQueryDsl, SelectableHelper, query_dsl::methods::{FilterDsl, SelectDsl}};
+use diesel::{ExpressionMethods, PgConnection, RunQueryDsl, SelectableHelper, insert_into, query_dsl::methods::{FilterDsl, SelectDsl}};
 use dotenvy::dotenv;
-use rocket::{form::{Context, Form}, get, http::{Cookie, CookieJar, uri::Absolute}, launch, post, response::Redirect, routes, uri};
+use rocket::{fairing::AdHoc, form::{Context, Form}, get, http::{Cookie, CookieJar, uri::Absolute}, launch, post, response::Redirect, routes, tokio, uri};
 use rocket_dyn_templates::{Template};
 use rocket_sync_db_pools::database;
 
@@ -39,6 +39,31 @@ fn rocket() -> _ {
         .mount("/login", routes![login_page, accept_login])
         .attach(Template::fairing())
         .attach(Users::fairing())
+        .attach(AdHoc::try_on_ignite("Create admin profile", |rocket| async {
+            let users_pool = match Users::pool(&rocket) {
+                Some(users_pool) => users_pool.clone(),
+                None => return Err(rocket),
+            };
+
+            tokio::task::spawn(async move {
+                use schema::users::dsl::*;
+                if let Some(conn) = users_pool.get().await {
+                    // TODO: Replace this with a more efficient check. IE: querying the db to see if ADMIN_USER exists.
+                    let mut first_run_file = PathBuf::from(pipeline_dir);
+                    first_run_file.push(".admin-user-exists");
+                    
+                    // only insert admin user if the .admin-user-exists file does not exist.
+                    if let Ok(result) = fs::exists(&first_run_file) && !result {
+                        let modified_rows = conn.run(|c| insert_into(users)
+                            .values((id.eq(1337), username.eq(dotenvy::var("ADMIN_USER").unwrap()), saltpass.eq(bcrypt::hash(dotenvy::var("ADMIN_PASSWORD").unwrap(), bcrypt::DEFAULT_COST).unwrap())))
+                            .execute(c)).await;
+                        println!("Added admin profile; modified {:?} rows", modified_rows);
+                        File::create(&first_run_file).unwrap();
+                    }
+                }
+            });
+            Ok(rocket)
+        }))
 }
 
 #[get("/")]

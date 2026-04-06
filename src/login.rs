@@ -32,7 +32,7 @@ impl<'r> FromRequest<'r> for LoggedInUser {
         let id = request.cookies()
             .get("user_id")
             .and_then(|cookie| cookie.value().parse::<i32>().ok());
-        
+
         match id {
             Some(id) => {
                 let uid_search = db.run(move |c| schema::users::table.select(User::as_select())
