@@ -1,0 +1,4 @@
+{% extends "dashboard" %}
+{% block dashboard %}
+    <p>Hello Home</p>
+{% endblock dashboard %}

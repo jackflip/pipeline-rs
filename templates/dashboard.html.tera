@@ -1,0 +1,15 @@
+{% extends "base" %}
+
+{% block main %}
+    <nav class="dashboard-menu>
+        <ul>
+            <li><a href="#"> Home</a></li>
+            <li><a href="#"> Console</a></li>
+            <li><a href="#"> Plugins</a></li>
+            <li><a href="#"> Settings</a></li>
+        </ul>
+    </nav>
+    <div class="dashboard">
+        {% block dashboard %}{% endblock dashboard %}
+    </div>
+{% endblock main %}
