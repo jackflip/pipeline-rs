@@ -90,7 +90,10 @@ async fn accept_login(form: Form<Login>, cookies: &CookieJar<'_>, db: Users) -> 
 
     if let Ok(user) = user && verify_pass(&user.saltpass, &form.password) {
         let id = user.id;
-        cookies.add(Cookie::new("user_id", format!("{:?}", id)));
+        let mut cookie = Cookie::new("user_id", format!("{:?}", id));
+        cookie.set_path("/");
+        
+        cookies.add(cookie);
 
         Redirect::to(uri!(HOST, home_page()))
     } else {
